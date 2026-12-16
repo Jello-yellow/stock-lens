@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Stock Lens</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+    <aside id="sidebar">
+        <div class="brand">
+            <div class="brand-title">STOCK LENS</div>
+            <div class="brand-sub">Chart · Watch · Record · Learn · Predict</div>
+        </div>
+
+        <nav id="nav">
+            <button class="nav-btn active" data-tab="chart"><span class="nav-ico">▤</span>Chart</button>
+            <button class="nav-btn" data-tab="dashboard"><span class="nav-ico">▦</span>Dashboard</button>
+            <button class="nav-btn" data-tab="patterns"><span class="nav-ico">◈</span>Patterns</button>
+            <button class="nav-btn" data-tab="learn"><span class="nav-ico">✦</span>Learn &amp; Predict</button>
+            <button class="nav-btn" data-tab="bots"><span class="nav-ico">◉</span>Bots</button>
+            <button class="nav-btn" data-tab="model"><span class="nav-ico">◎</span>Model</button>
+            <button class="nav-btn" data-tab="log"><span class="nav-ico">≡</span>Activity Log</button>
+        </nav>
+
+        <div class="side-section">
+            <div class="side-head"><span>WATCHLIST</span><span id="wl-count">0</span></div>
+            <div class="add-box">
+                <input id="add-input" type="text" placeholder="Add stock (symbol or name)" autocomplete="off" spellcheck="false">
+                <button id="add-btn" title="Add stock">+</button>
+                <div id="search-results" class="search-results hidden"></div>
+            </div>
+            <div id="watch-list" class="watch-list"></div>
+        </div>
+
+        <div class="side-footer">
+            <div class="footer-actions">
+                <button id="btn-refresh" class="btn primary">Refresh Data</button>
+                <button id="btn-learn" class="btn ghost">Learn &amp; Predict</button>
+            </div>
+            <div class="footer-row">
+                <label class="check" title="While the app stays open, fetch prices, resolve old predictions, retrain, self-calibrate and rescan patterns on every cycle."><input type="checkbox" id="chk-always"> Always learning</label>
+            </div>
+            <div class="footer-row">
+                <span class="muted small">Learn every</span>
+                <select id="sel-interval" class="select small">
+                    <option value="1">1 min</option>
+                    <option value="5">5 min</option>
+                    <option value="15" selected>15 min</option>
+                    <option value="30">30 min</option>
+                    <option value="60">60 min</option>
+                </select>
+            </div>
+            <div id="auto-next" class="muted tiny auto-next">Runs while the app is open</div>
+            <div id="status-text" class="status-text">Loading...</div>
+        </div>
+    </aside>
+
+    <main id="main">
+        <header id="topbar">
+            <div>
+                <div id="page-title">Chart</div>
+                <div id="page-sub" class="muted small">Interactive daily candles with moving averages, volume and next-session prediction</div>
+            </div>
+            <div class="topbar-right">
+                <span id="last-refresh" class="muted small"></span>
+                <span id="auto-badge" class="badge auto-badge off">ALWAYS LEARNING · OFF</span>
+                <span id="mode-badge" class="badge">LIVE · Yahoo Finance</span>
+            </div>
+        </header>
+
+        <!-- ================= CHART ================= -->
+        <section id="tab-chart" class="tab active">
+            <div class="chart-toolbar">
+                <div class="symbol-block">
+                    <span id="chart-symbol">—</span>
+                    <span id="chart-name" class="muted small"></span>
+                </div>
+                <div class="price-block">
+                    <span id="chart-price">—</span>
+                    <span id="chart-change" class="small">—</span>
+                </div>
+                <div class="toolbar-spacer"></div>
+                <div class="seg" id="mode-switch">
+                    <button class="seg-btn active" data-mode="daily">Daily</button>
+                    <select id="live-source" class="seg-select" title="Live data source">
+                        <option value="alpaca">Live 1-min · Alpaca</option>
+                        <option value="yahoo">Live 1-min · Yahoo</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="chart-toolbar second" id="daily-toolbar">
+                <div class="seg" id="range-group">
+                    <button class="seg-btn" data-range="1D">1D</button>
+                    <button class="seg-btn" data-range="1W">1W</button>
+                    <button class="seg-btn" data-range="1M">1M</button>
+                    <button class="seg-btn" data-range="3M">3M</button>
+                    <button class="seg-btn" data-range="6M">6M</button>
+                    <button class="seg-btn active" data-range="1Y">1Y</button>
+                    <button class="seg-btn" data-range="2Y">2Y</button>
+                    <button class="seg-btn" data-range="ALL">ALL</button>
+                </div>
+                <div class="overlays">
+                    <label class="check tiny"><input type="checkbox" id="ov-sma20" checked><span class="dot" style="background:#4cc9f0"></span>SMA20</label>
+                    <label class="check tiny"><input type="checkbox" id="ov-sma50" checked><span class="dot" style="background:#fbbf24"></span>SMA50</label>
+                    <label class="check tiny"><input type="checkbox" id="ov-sma200" checked><span class="dot" style="background:#a78bfa"></span>SMA200</label>
+                    <label class="check tiny"><input type="checkbox" id="ov-volume" checked><span class="dot" style="background:#3f7a52"></span>Volume</label>
+                </div>
+                <div class="toolbar-spacer"></div>
+                <div id="chart-pred" class="pred-chip hidden"></div>
+            </div>
+
+            <div class="chart-layout">
+                <div class="chart-card">
+                    <div class="chart-canvas">
+                        <div id="tvchart"></div>
+                        <div id="chart-tip" class="chart-tip" hidden></div>
+                        <div id="chart-msg" class="chart-msg"></div>
+                    </div>
+                    <div id="chart-range-info" class="chart-range-info" hidden></div>
+                </div>
+
+                <aside class="chart-side">
+                    <section class="card" id="live-card" hidden>
+                        <div class="card-head"><span id="live-card-title">LIVE 1-MIN CHART (ALPACA)</span></div>
+                        <div id="live-alpaca-fields">
+                            <div class="live-help muted tiny">Real-time 1-minute candles and trades from Alpaca. Keys are saved in Windows Credential Manager after a successful load.</div>
+                            <label class="field-label">Alpaca API key</label>
+                            <input id="live-key" type="text" placeholder="API key ID (leave blank to use saved keys)" autocomplete="off" spellcheck="false">
+                            <label class="field-label">Alpaca secret key</label>
+                            <input id="live-secret" type="password" placeholder="API secret key (leave blank to use saved keys)">
+                            <div class="live-row">
+                                <label class="check tiny"><input type="checkbox" id="live-sip"> SIP feed (paid plan)</label>
+                            </div>
+                            <div id="live-creds-hint" class="muted tiny"></div>
+                        </div>
+                        <div id="live-yahoo-fields" hidden>
+                            <div class="live-help muted tiny">Yahoo Finance 1-minute candles. No keys needed. The chart checks for new bars every 15 seconds. Yahoo data can be delayed by a minute or more.</div>
+                            <div class="live-row">
+                                <label class="check tiny"><input type="checkbox" id="live-ext"> Include pre-market and after-hours</label>
+                            </div>
+                        </div>
+                        <div class="live-actions">
+                            <button id="btn-live-load" class="btn primary small">Load live chart</button>
+                            <button id="btn-live-stop" class="btn ghost small">Stop stream</button>
+                        </div>
+                        <div id="live-status" class="muted tiny"></div>
+                    </section>
+
+                    <section class="card" id="pred-card">
+                        <div class="card-head"><span>LATEST PREDICTION</span><span id="pred-asof" class="muted tiny">no prediction yet</span></div>
+                        <div class="pred-row">
+                            <span id="pred-signal" class="big-sig muted">—</span>
+                            <span class="pred-prob-wrap"><span class="muted small">P(up) </span><span id="pred-prob" class="pred-prob">—</span></span>
+                        </div>
+                        <div class="conv-track"><div id="pred-bar-fill" class="conv-fill"></div></div>
+                        <div id="pred-conv" class="muted tiny">Conviction —</div>
+                        <div id="pred-detail" class="pred-detail"></div>
+                        <div id="pred-note" class="muted tiny pred-note"></div>
+                    </section>
+
+                    <section class="card" id="highs-card">
+                        <div class="card-head"><span>HIGHS &amp; LOWS</span></div>
+                        <div class="hl-head">
+                            <span class="muted tiny">Daily price range</span>
+                            <div class="seg mini" id="hl-period">
+                                <button class="seg-btn active" data-period="month">Monthly</button>
+                                <button class="seg-btn" data-period="quarter">Quarterly</button>
+                                <button class="seg-btn" data-period="year">Yearly</button>
+                            </div>
+                        </div>
+                        <div id="hl-summary" class="hl-summary"></div>
+                        <div class="table-wrap inner hl-table">
+                            <table>
+                                <thead><tr><th>Period</th><th class="num">High</th><th class="num">Low</th><th class="num">Range</th></tr></thead>
+                                <tbody id="hl-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="card" id="context-card">
+                        <div class="card-head"><span>COMPANY CONTEXT</span><span class="muted tiny">background only · not used in training</span></div>
+                        <div id="context-grid" class="context-grid"></div>
+                    </section>
+
+                    <section class="card" id="recent-card">
+                        <div class="card-head"><span>RECORDED PREDICTIONS</span><span class="muted tiny">checked against the next session</span></div>
+                        <div class="table-wrap inner">
+                            <table>
+                                <thead><tr><th>As of</th><th>Signal</th><th>P(up)</th><th>Price</th><th>Outcome</th></tr></thead>
+                                <tbody id="recent-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </aside>
+            </div>
+        </section>
+
+        <!-- ================= DASHBOARD ================= -->
+        <section id="tab-dashboard" class="tab">
+            <div class="cards">
+                <div class="stat-card accent-cyan">
+                    <div class="stat-title">WATCHED STOCKS</div>
+                    <div class="stat-value" id="card-watch">—</div>
+                    <div class="stat-sub" id="card-watch-sub">stocks on your watchlist</div>
+                </div>
+                <div class="stat-card accent-green">
+                    <div class="stat-title">LATEST SIGNALS</div>
+                    <div class="stat-value" id="card-signals">—</div>
+                    <div class="stat-sub" id="card-signals-sub">No predictions yet</div>
+                </div>
+                <div class="stat-card accent-amber">
+                    <div class="stat-title">VALIDATION ACCURACY</div>
+                    <div class="stat-value" id="card-acc">—</div>
+                    <div class="stat-sub" id="card-acc-sub">No learned models yet</div>
+                </div>
+                <div class="stat-card accent-purple">
+                    <div class="stat-title">RECORDED CALL HIT RATE</div>
+                    <div class="stat-value" id="card-hits">—</div>
+                    <div class="stat-sub" id="card-hits-sub">No calls resolved yet</div>
+                </div>
+            </div>
+            <div class="section-head">
+                <h2>Watchlist</h2>
+                <span class="muted small">Click a row to open its chart · use × to remove</span>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ticker</th><th>Name</th><th>Last price</th><th>Day %</th><th>Signal</th>
+                            <th>P(up)</th><th>Conviction</th><th>Val. accuracy</th><th>Vs baseline</th>
+                            <th>Model</th><th>As of</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="dash-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ================= PATTERNS ================= -->
+        <section id="tab-patterns" class="tab">
+            <div class="tab-toolbar">
+                <div class="muted small">Named conditions and how the next session behaved after them.</div>
+                <div class="toolbar-right">
+                    <label class="muted small" for="patterns-select">Scan:</label>
+                    <select id="patterns-select" class="select"></select>
+                    <button id="btn-rescan" class="btn ghost small">Rescan Patterns</button>
+                </div>
+            </div>
+            <div id="patterns-note" class="muted tiny note-line"></div>
+            <div class="two-col">
+                <div class="table-wrap grow2">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Pattern</th><th>Sample</th><th>Up rate</th><th>Baseline</th>
+                                <th>Edge</th><th>Avg next day</th><th>Last seen</th><th>Active now</th>
+                            </tr>
+                        </thead>
+                        <tbody id="patterns-body"></tbody>
+                    </table>
+                </div>
+                <div class="card grow1 side-card">
+                    <div class="card-head"><span id="drivers-title">WHAT THE MODEL WATCHES</span></div>
+                    <div id="drivers-note" class="muted tiny"></div>
+                    <div class="table-wrap inner">
+                        <table>
+                            <thead><tr><th>Feature</th><th>Effect</th><th>Weight</th></tr></thead>
+                            <tbody id="drivers-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= LEARN & PREDICT ================= -->
+        <section id="tab-learn" class="tab">
+            <div class="tab-toolbar">
+                <div class="muted small">How the algorithm learns from recorded history and predicts the next session.</div>
+                <div class="toolbar-right">
+                    <label class="muted small" for="learn-select">Stock:</label>
+                    <select id="learn-select" class="select"></select>
+                    <label class="muted small" for="model-select">Model:</label>
+                    <select id="model-select" class="select" title="Pick the model for this stock, or let Auto choose the best one."></select>
+                    <button id="btn-learn-tab" class="btn primary small">Learn &amp; Predict</button>
+                </div>
+            </div>
+
+            <div class="pipeline">
+                <div class="step-card">
+                    <div class="step-head"><span class="step-num">1</span><span class="step-title">Record</span></div>
+                    <div class="step-text">Every refresh saves daily prices and volume, plus the S&amp;P 500 and the VIX for market context.</div>
+                </div>
+                <div class="step-card">
+                    <div class="step-head"><span class="step-num">2</span><span class="step-title">Build features</span></div>
+                    <div class="step-text">For each day it calculates 30 numbers from data known at that day's close: returns, moving averages, RSI, MACD, Bollinger bands, volatility, volume, overnight gap, intraday move, high-low range, close position, 52-week high, S&amp;P 500 moves, beta, relative strength and VIX.</div>
+                </div>
+                <div class="step-card">
+                    <div class="step-head"><span class="step-num">3</span><span class="step-title">Label the answer</span></div>
+                    <div class="step-text">Three classes, not two: UP, DOWN, or FLAT. The move cutoff scales with each stock's own recent volatility, so small noise moves do not count as up or down. Full detail below.</div>
+                </div>
+                <div class="step-card">
+                    <div class="step-head"><span class="step-num">4</span><span class="step-title">Walk-forward test</span></div>
+                    <div class="step-text">4 blocks in time order. Each block trains on older days and tests on later days, with a 1-day gap. No shuffling.</div>
+                </div>
+                <div class="step-card">
+                    <div class="step-head"><span class="step-num">5</span><span class="step-title">Models compete</span></div>
+                    <div class="step-text">Logistic Regression (simple, stable), Gradient Boosting (finds curves) and an Ensemble (average of both) compete as three-class models on the same walk-forward blocks. Auto picks the best one. On the Bots tab you can add the same stock more than once, each bot using a different model.</div>
+                </div>
+                <div class="step-card">
+                    <div class="step-head"><span class="step-num">6</span><span class="step-title">Predict &amp; self-calibrate</span></div>
+                    <div class="step-text">The winner trains on all usable history. P(up) = P(UP) ÷ (P(UP) + P(DOWN)). Once enough resolved outcomes exist, a shrunken curve corrects P(up) using the model's own past mistakes. 55% or more = UP, 45% or less = DOWN, in between = NEUTRAL.</div>
+                </div>
+                <div class="step-card">
+                    <div class="step-head"><span class="step-num">7</span><span class="step-title">Check &amp; improve</span></div>
+                    <div class="step-text">After the next session closes, the move is classed UP, DOWN or FLAT with the same cutoff. A call is right only if the move went its way beyond the cutoff. With Always learning on, the app repeats fetch, check and retrain every cycle while it stays open.</div>
+                </div>
+                <div class="step-card">
+                    <div class="step-head"><span class="step-num">8</span><span class="step-title">Context only</span></div>
+                    <div class="step-text">Company fundamentals (sector, P/E, market cap) are shown as background. They are not used in training, because today's values are not historical.</div>
+                </div>
+            </div>
+
+            <div class="label-deep">
+                <div class="card grow2">
+                    <div class="card-head"><span>LABEL THE ANSWER — IN DEPTH</span><span class="muted tiny">three classes · volatility-scaled cutoff</span></div>
+                    <div class="label-grid">
+                        <div class="label-class up"><b>UP</b><span>Next close is higher than today's close by more than the cutoff.</span></div>
+                        <div class="label-class flat"><b>FLAT</b><span>Next close stays inside the cutoff. Mostly noise, not a useful direction to predict.</span></div>
+                        <div class="label-class down"><b>DOWN</b><span>Next close is lower than today's close by more than the cutoff.</span></div>
+                    </div>
+                    <ul class="notes-list label-notes">
+                        <li><b>Why not just up or down?</b> Many trading days end almost where they started. A +0.05% day is mostly noise, not a real direction. Labeling it "up" teaches the model to chase randomness.</li>
+                        <li><b>The cutoff fits each stock.</b> Cutoff = 25% of one typical day's move (20-day volatility), kept between 0.15% and 2.00%. Calm stocks get a tight cutoff. Jumpy stocks need a bigger move to count.</li>
+                        <li><b>The models learn all three classes.</b> Logistic Regression and Gradient Boosting are both three-class models. Accuracy, AUC and the baseline compare how well each handles UP, FLAT and DOWN together.</li>
+                        <li><b>How P(up) is made.</b> P(up) = P(UP) ÷ (P(UP) + P(DOWN)). FLAT is set aside, so P(up) means "if the stock makes a real move tomorrow, the chance it is up".</li>
+                        <li><b>The call.</b> P(up) 55% or more = UP. 45% or less = DOWN. In between = NEUTRAL. Conviction is the distance from 50%.</li>
+                        <li><b>Checking the result.</b> After the next close, the day is marked UP, DOWN or FLAT with the same cutoff. A directional call is right only if the move went its way beyond the cutoff. FLAT days count as missed directional calls.</li>
+                        <li><b>Self-calibration from real outcomes.</b> Once at least 30 resolved directional outcomes exist, the app fits a small shrunken correction curve on its own past P(up) values and actual results. Recent outcomes count more. This lets the model learn from its mistakes without changing the training data.</li>
+                        <li><b>Always learning.</b> Turn on Always learning in the sidebar. While the app stays open, every cycle fetches new prices, resolves finished predictions, retrains each stock, updates self-calibration and rescans patterns. Each cycle logs whether accuracy improved versus the previous cycle.</li>
+                        <li><b>Choosing a model.</b> Use the Model dropdown above to change the selected bot. Open Bots to add more bots for the same stock with different models. Auto (best model) lets walk-forward validation pick the winner every cycle. A manual choice trains that model for that bot on every cycle until you change it. The comparison table still shows all three models.</li>
+                    </ul>
+                </div>
+                <div class="card grow1">
+                    <div class="card-head"><span id="label-stock-title">THIS STOCK'S LABELS</span><span class="muted tiny" id="label-stock-sub"></span></div>
+                    <div id="label-numbers" class="label-numbers"></div>
+                    <div id="label-bars"></div>
+                </div>
+            </div>
+
+            <div class="learn-hero">
+                <section class="card" id="learn-pred-card">
+                    <div class="card-head"><span id="learn-pred-title">CURRENT PREDICTION</span><span id="learn-pred-asof" class="muted tiny"></span></div>
+                    <div class="pred-row">
+                        <span id="learn-signal" class="big-sig neutral">—</span>
+                        <span class="pred-prob-wrap"><span class="muted small">P(up) </span><span id="learn-prob" class="pred-prob">—</span></span>
+                    </div>
+                    <div class="conv-track"><div id="learn-conv-fill" class="conv-fill"></div></div>
+                    <div id="learn-conv" class="muted tiny">Conviction —</div>
+                    <div id="learn-pred-note" class="pred-detail"></div>
+                </section>
+                <section class="card" id="learn-metrics-card">
+                    <div class="card-head"><span>HOW THIS MODEL LEARNED</span><span id="learn-metrics-sub" class="muted tiny"></span></div>
+                    <div id="learn-metrics" class="metric-grid"></div>
+                </section>
+            </div>
+
+            <div class="learn-row">
+                <div class="card grow2">
+                    <div class="card-head"><span>WHAT THE MODEL SEES TODAY</span><span id="learn-features-sub" class="muted tiny"></span></div>
+                    <div class="table-wrap inner learn-scroll">
+                        <table>
+                            <thead><tr><th>Feature</th><th>Code</th><th class="num">Value today</th></tr></thead>
+                            <tbody id="learn-features-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card grow1">
+                    <div class="card-head"><span id="learn-drivers-title">WHAT PUSHES THE PREDICTION</span><span class="muted tiny">top 8 weights</span></div>
+                    <div id="learn-drivers-note" class="muted tiny" style="margin-bottom:6px"></div>
+                    <div class="table-wrap inner learn-scroll">
+                        <table>
+                            <thead><tr><th>Feature</th><th>Effect</th><th class="num">Weight</th></tr></thead>
+                            <tbody id="learn-drivers-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="learn-row">
+                <div class="table-wrap grow2">
+                    <div class="panel-head" id="learn-folds-title">WALK-FORWARD BLOCKS</div>
+                    <table>
+                        <thead><tr><th>Block</th><th class="num">Train days</th><th class="num">Test days</th><th>Test period</th><th class="num">Accuracy</th><th class="num">Baseline</th><th class="num">AUC</th></tr></thead>
+                        <tbody id="learn-folds-body"></tbody>
+                    </table>
+                </div>
+                <div class="table-wrap grow1">
+                    <div class="panel-head">RECENT PREDICTIONS AND OUTCOMES</div>
+                    <table>
+                        <thead><tr><th>As of</th><th>Signal</th><th class="num">P(up)</th><th>Outcome</th></tr></thead>
+                        <tbody id="learn-recent-body"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ================= BOTS ================= -->
+        <section id="tab-bots" class="tab">
+            <div class="tab-toolbar">
+                <div class="muted small">One row is one bot. Each bot has its own outcomes and calibration. Only added bots can overwrite their own training data.</div>
+                <div class="toolbar-right">
+                    <label class="muted small" for="bot-stock-select">Stock:</label>
+                    <select id="bot-stock-select" class="select small"></select>
+                    <label class="muted small" for="bot-model-select">Model:</label>
+                    <select id="bot-model-select" class="select small"></select>
+                    <button id="btn-add-bot" class="btn primary small">Add bot</button>
+                </div>
+            </div>
+            <div class="section-head" style="margin-top:2px">
+                <h2>Stock bots</h2>
+                <span class="muted small">Each row is one bot · Auto picks the best model for that bot · click a row to inspect that bot in Learn &amp; Predict</span>
+            </div>
+            <div class="table-wrap learn-stocks-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ticker</th><th>Model choice</th><th>Model in use</th><th class="num">Days learned</th><th>History from</th>
+                            <th class="num">Val. accuracy</th><th class="num">Baseline</th><th class="num">AUC</th>
+                            <th class="num" title="Resolved predictions for this bot">Resolved</th>
+                            <th title="Self-calibration status from this bot's own resolved outcomes">Calibration</th>
+                            <th>Next session</th><th class="num">P(up)</th><th class="num">Conviction</th><th>Trained at</th>
+                            <th title="Only added bots can let themselves overwrite their own saved training data">Overwrite training</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="learn-stocks-body"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- ================= MODEL ================= -->
+        <section id="tab-model" class="tab">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ticker</th><th>Model</th><th>Days</th><th>Val. accuracy</th><th>Baseline</th>
+                            <th>Change</th><th>AUC</th><th>Precision</th><th>Recall</th><th>F1</th>
+                            <th>Log loss</th><th>Trained at</th>
+                        </tr>
+                    </thead>
+                    <tbody id="model-body"></tbody>
+                </table>
+            </div>
+            <div class="two-col" style="margin-top:12px">
+                <div class="table-wrap grow2">
+                    <div class="panel-head" id="folds-title">WALK-FORWARD BLOCKS</div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fold</th><th>Train days</th><th>Test days</th><th>Test period</th>
+                                <th>Accuracy</th><th>Baseline</th><th>AUC</th>
+                            </tr>
+                        </thead>
+                        <tbody id="folds-body"></tbody>
+                    </table>
+                </div>
+                <div class="card grow1 side-card">
+                    <div class="card-head"><span>HOW THIS IS EVALUATED</span></div>
+                    <ul class="notes-list">
+                        <li>Time order only: the model trains on older days and is tested on later days.</li>
+                        <li>4 walk-forward blocks, 1-day gap. Each block trains on the past, tests on the next block, then rolls forward.</li>
+                        <li>Baseline = always predict the direction that was more common in the training data.</li>
+                        <li>AUC 0.50 = random ranking. AUC 0.55 is a small edge. Low scores are normal for daily stock direction.</li>
+                        <li>Three candidates compete on the same blocks: Logistic Regression (simple, stable), Gradient Boosting (finds curves) and an Ensemble that averages both. Auto picks the winner by validation AUC and log loss; the simplest model wins ties.</li>
+                        <li>Each stock can use Auto (best model) or a manual choice of Logistic Regression, Gradient Boosting or Ensemble on the Bots tab. A manual choice trains that model and still shows the full comparison.</li>
+                        <li>After validation, the chosen model trains on all usable history to predict the next session.</li>
+                        <li>Self-calibration adjusts P(up) using resolved directional outcomes once at least 30 are available. It shrinks toward the raw model output when evidence is small.</li>
+                        <li>Always learning repeats the full cycle on a timer while the app is open. The Activity Log records each cycle and the change in validation accuracy versus the previous cycle.</li>
+                        <li>Features use only data known at that day's close. Company fundamentals are background only, because today's values are not historical.</li>
+                        <li>Not investment advice.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= LOG ================= -->
+        <section id="tab-log" class="tab">
+            <div class="tab-toolbar">
+                <div class="muted small">Every fetch, learn, predict and resolve step is recorded here.</div>
+                <div class="toolbar-right">
+                    <button id="btn-clear-log" class="btn ghost small">Clear log</button>
+                </div>
+            </div>
+            <div id="log-box" class="log-box"></div>
+        </section>
+    </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="lightweight-charts.standalone.production.js"></script>
+<script src="chart.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

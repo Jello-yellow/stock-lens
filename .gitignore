@@ -1,0 +1,23 @@
+# Freebuff Desktop project files
+.freebuff/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Build output and published copies
+StockChartApp/bin/
+StockChartApp/obj/
+StockChartApp/dist/
+StockChartApp/publish/
+StockLensApp/
+
+# Local data and logs
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+stock_lens/data/
+*.log
+.env
+.env.*
