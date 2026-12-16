@@ -8,10 +8,31 @@ Stock Lens is a desktop app for stock charts, watchlists, and next-session predi
 - `stock_lens/` - Python app with a chart UI and prediction tools.
 - `*-study-sheet.md` - notes about the stock market, prediction, and algorithms.
 
-## Requirements
+## Build and run
 
-- `StockChartApp/backend/requirements.txt` lists the Python packages for the backend.
-- `stock_lens/requirements.txt` lists the Python packages for the Python app.
+### StockChartApp
+
+Needs Windows, the .NET 10 SDK, and Python 3.
+
+1. Install the Python packages:
+   `python -m pip install -r StockChartApp/backend/requirements.txt`
+2. Build the app:
+   `dotnet build StockChartApp/StockChartApp.csproj`
+3. Run the app:
+   `dotnet run --project StockChartApp/StockChartApp.csproj`
+
+The app starts its own Python backend and opens the window. It saves data in `%LOCALAPPDATA%\StockChartApp\stock_lens.db`. If Python is not on your PATH, set `STOCKLENS_PYTHON` to the path of `python.exe`.
+
+### stock_lens
+
+Needs Python 3.
+
+1. Install the Python packages:
+   `python -m pip install -r stock_lens/requirements.txt`
+2. Run the app:
+   `python stock_lens/main.py`
+
+You can also double-click `stock_lens/run.bat`. Add `--demo` to run offline with simulated data. Add `--smoke` to run a self-test and exit.
 
 ## Disclaimer
 
